@@ -474,11 +474,18 @@ fragment MeshDetails on Mesh {
   tags
   createdAt
   updatedAt
-  draftVersion {
+  latestVersion {
     id
     modelSet {
       id
-      name
+    }
+    # @genqlient(flatten: true)
+    inputs {
+      ...MeshInputDetails
+    }
+    # @genqlient(flatten: true)
+    links {
+      ...MeshLinkDetails
     }
   }
   memoryStore {
@@ -520,77 +527,12 @@ mutation DeleteMesh($id: MeshID!) {
   }
 }
 
-# @genqlient(typename: "LinkDetails")
-fragment LinkDetails on Link {
-  stableID
+# @genqlient(typename: "MeshInputDetails")
+fragment MeshInputDetails on Input {
   name
-  description
-  createdAt
-  updatedAt
-  transfersControl
-  fromAgentVersion {
-    id
-    agent {
-      id
-    }
-  }
-  toAgentVersion {
-    id
-    agent {
-      id
-    }
-  }
-
-  linkResponses {
-    name
-    description
-    messageType
-  }
-}
-
-query GetMeshLinks($meshId: MeshID!) {
-  mesh(id: $meshId) {
-    draftVersion {
-      # @genqlient(flatten: true)
-      links {
-        ...LinkDetails
-      }
-    }
-  }
-}
-
-mutation CreateLink($meshId: MeshID!, $input: NewLink!) {
-  # @genqlient(flatten: true)
-  addMeshLink(meshID: $meshId, newLink: $input) {
-    ...LinkDetails
-  }
-}
-
-mutation ModifyLink($stableId: LinkStableID!, $input: UpdateLink!) {
-  # @genqlient(flatten: true)
-  updateLinkByStableID(stableID: $stableId, input: $input) {
-    ...LinkDetails
-  }
-}
-
-mutation DeleteLink($stableId: LinkStableID!) {
-  removeMeshLinkByStableID(stableID: $stableId) {
-    id
-  }
-}
-
-# @genqlient(typename: "InputDetails")
-fragment InputDetails on Input {
-  name
-  createdAt
-  updatedAt
   agentVersion {
     id
-    agent {
-      id
-    }
   }
-
   inputResponses {
     name
     description
@@ -598,34 +540,21 @@ fragment InputDetails on Input {
   }
 }
 
-query GetMeshInputs($meshId: MeshID!) {
-  mesh(id: $meshId) {
-    draftVersion {
-      # @genqlient(flatten: true)
-      inputs {
-        ...InputDetails
-      }
-    }
-  }
-}
-
-mutation CreateInput($meshId: MeshID!, $input: NewInput!) {
-  # @genqlient(flatten: true)
-  addMeshInput(meshID: $meshId, input: $input) {
-    ...InputDetails
-  }
-}
-
-mutation ModifyInput($meshId: MeshID!, $name: String!, $input: UpdateInput!) {
-  # @genqlient(flatten: true)
-  updateInput(meshID: $meshId, name: $name, input: $input) {
-    ...InputDetails
-  }
-}
-
-mutation DeleteInput($meshId: MeshID!, $name: String!) {
-  removeMeshInput(meshID: $meshId, name: $name) {
+# @genqlient(typename: "MeshLinkDetails")
+fragment MeshLinkDetails on Link {
+  name
+  description
+  transfersControl
+  fromAgentVersion {
     id
+  }
+  toAgentVersion {
+    id
+  }
+  linkResponses {
+    name
+    description
+    messageType
   }
 }
 
@@ -656,16 +585,18 @@ query GetMeshVersionByLabel($meshId: MeshID!, $label: String!) {
 }
 
 
-mutation LabelMeshVersion($id: MeshVersionID!, $label: String!) {
-  # @genqlient(flatten: true)
-  labelMeshVersion(meshVersionID: $id, label: $label) {
-    ...MeshVersionDetails
+query GetLatestMeshVersion($meshId: MeshID!) {
+  mesh(id: $meshId) {
+    # @genqlient(flatten: true)
+    latestVersion {
+      ...MeshVersionDetails
+    }
   }
 }
 
-mutation LabelMeshDraft($meshId: MeshID!, $label: String!) {
+mutation LabelMeshVersion($id: MeshVersionID!, $label: String!, $override: Boolean!) {
   # @genqlient(flatten: true)
-  labelMeshDraft(meshID: $meshId, label: $label) {
+  labelMeshVersion(meshVersionID: $id, label: $label, override: $override) {
     ...MeshVersionDetails
   }
 }
@@ -674,14 +605,6 @@ mutation UnlabelMeshVersion($id: MeshVersionID!) {
   # @genqlient(flatten: true)
   unlabelMeshVersion(meshVersionID: $id) {
     ...MeshVersionDetails
-  }
-}
-
-query GetAgentIDForVersion($id: AgentVersionID!) {
-  agentVersion(id: $id) {
-    agent {
-      id
-    }
   }
 }
 

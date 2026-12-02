@@ -3,12 +3,12 @@
 page_title: "partiteai_mesh Data Source - partiteai"
 subcategory: ""
 description: |-
-  Mesh data source
+  A mesh, with the model set, inputs and links of its latest version.
 ---
 
 # partiteai_mesh (Data Source)
 
-Mesh data source
+A mesh, with the model set, inputs and links of its latest version.
 
 
 
@@ -24,12 +24,57 @@ Mesh data source
 - `boundary_ids` (Set of String) IDs of the boundaries every conversation on the mesh is checked against
 - `created_at` (String) Timestamp when the resource was created
 - `description` (String) Resource description
-- `draft_version_id` (String) The ID of the draft version
+- `inputs` (Attributes Set) Where requests enter the latest version (see [below for nested schema](#nestedatt--inputs))
+- `latest_version_id` (String) The ID of the latest version
+- `links` (Attributes Set) What one agent of the latest version can send another (see [below for nested schema](#nestedatt--links))
 - `memory_store_id` (String) ID of the memory store the mesh reads and writes, if it has one
-- `model_set_id` (String) The ID of the model set
+- `model_set_id` (String) The ID of the model set of the latest version
 - `name` (String) Resource name
 - `tags` (Attributes List) Tags for the resource (see [below for nested schema](#nestedatt--tags))
 - `updated_at` (String) Timestamp when the resource was last updated
+
+<a id="nestedatt--inputs"></a>
+### Nested Schema for `inputs`
+
+Read-Only:
+
+- `agent_version_id` (String) The agent version that takes the requests that enter at this input.
+- `name` (String) The name of the input.
+- `responses` (Attributes Set) What the mesh can answer a request that enters at this input with. (see [below for nested schema](#nestedatt--inputs--responses))
+
+<a id="nestedatt--inputs--responses"></a>
+### Nested Schema for `inputs.responses`
+
+Read-Only:
+
+- `description` (String) When to answer this way.
+- `message_type` (String) The JSON Schema of the response message.
+- `name` (String) The name of the response.
+
+
+
+<a id="nestedatt--links"></a>
+### Nested Schema for `links`
+
+Read-Only:
+
+- `description` (String) When and how to use the link.
+- `from_agent_version_id` (String) The agent version the link starts from.
+- `name` (String) The name of the tool the agent at the start of the link calls to use it.
+- `responses` (Attributes Set) What the agent at the end of the link can send back. (see [below for nested schema](#nestedatt--links--responses))
+- `to_agent_version_id` (String) The agent version the link goes to.
+- `transfers_control` (Boolean) Whether the agent at the end of the link takes over.
+
+<a id="nestedatt--links--responses"></a>
+### Nested Schema for `links.responses`
+
+Read-Only:
+
+- `description` (String) When to answer this way.
+- `message_type` (String) The JSON Schema of the response message.
+- `name` (String) The name of the response.
+
+
 
 <a id="nestedatt--tags"></a>
 ### Nested Schema for `tags`

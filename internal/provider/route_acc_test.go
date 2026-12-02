@@ -18,6 +18,7 @@ data "partiteai_route" "found" {
 
 func TestAccRoute_basic(t *testing.T) {
 	labeled := labelMesh() + labelBlock("a", "stable")
+	relabeled := labelMeshChanged() + labelBlock("a", "stable") + labelBlock("b", "canary")
 	updated := `
 resource "partiteai_route" "prod" {
   mesh_id = partiteai_mesh.base.id
@@ -55,13 +56,14 @@ resource "partiteai_route" "prod" {
 				},
 			},
 		},
-		// A second label freezes the draft. The draft segment still reads as
-		// the draft, so the empty-plan check after apply passes.
+		// A change to the mesh saves a new latest version, and a second label
+		// labels it. The segment without a version reads the same before and
+		// after, so the empty-plan check after apply passes.
 		resource.TestStep{
-			Config: labeled + labelBlock("b", "canary") + updated,
+			Config: relabeled + updated,
 		},
 		resource.TestStep{
-			Config:            labeled + labelBlock("b", "canary") + updated,
+			Config:            relabeled + updated,
 			ResourceName:      routeProd,
 			ImportState:       true,
 			ImportStateVerify: true,
@@ -88,6 +90,8 @@ func TestAccRoute_meshChangeReplaces(t *testing.T) {
 resource "partiteai_mesh" "other" {
   name         = "other-mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 
 resource "partiteai_route" "prod" {

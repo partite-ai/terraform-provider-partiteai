@@ -46,6 +46,8 @@ const baseMesh = baseChain + `
 resource "partiteai_mesh" "base" {
   name         = "base-mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 `
 

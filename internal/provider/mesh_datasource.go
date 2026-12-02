@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 
+	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -29,17 +30,88 @@ type MeshDataSourceModel struct {
 	MeshBaseModel
 }
 
+// meshResponsesDataSourceAttribute is the responses of a mesh input or link.
+func meshResponsesDataSourceAttribute(description string) schema.SetNestedAttribute {
+	return schema.SetNestedAttribute{
+		MarkdownDescription: description,
+		Computed:            true,
+		NestedObject: schema.NestedAttributeObject{
+			Attributes: map[string]schema.Attribute{
+				"name": schema.StringAttribute{
+					Computed:            true,
+					MarkdownDescription: "The name of the response.",
+				},
+				"description": schema.StringAttribute{
+					Computed:            true,
+					MarkdownDescription: "When to answer this way.",
+				},
+				"message_type": schema.StringAttribute{
+					CustomType:          jsontypes.NormalizedType{},
+					Computed:            true,
+					MarkdownDescription: "The JSON Schema of the response message.",
+				},
+			},
+		},
+	}
+}
+
 func (d *MeshDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Mesh data source",
+		MarkdownDescription: "A mesh, with the model set, inputs and links of its latest version.",
 		Attributes: standardDataSourceSchemaAttributes(map[string]schema.Attribute{
 			"model_set_id": schema.StringAttribute{
-				MarkdownDescription: "The ID of the model set",
+				MarkdownDescription: "The ID of the model set of the latest version",
 				Computed:            true,
 			},
-			"draft_version_id": schema.StringAttribute{
-				MarkdownDescription: "The ID of the draft version",
+			"latest_version_id": schema.StringAttribute{
+				MarkdownDescription: "The ID of the latest version",
 				Computed:            true,
+			},
+			"inputs": schema.SetNestedAttribute{
+				MarkdownDescription: "Where requests enter the latest version",
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The name of the input.",
+						},
+						"agent_version_id": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The agent version that takes the requests that enter at this input.",
+						},
+						"responses": meshResponsesDataSourceAttribute("What the mesh can answer a request that enters at this input with."),
+					},
+				},
+			},
+			"links": schema.SetNestedAttribute{
+				MarkdownDescription: "What one agent of the latest version can send another",
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The name of the tool the agent at the start of the link calls to use it.",
+						},
+						"description": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "When and how to use the link.",
+						},
+						"from_agent_version_id": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The agent version the link starts from.",
+						},
+						"to_agent_version_id": schema.StringAttribute{
+							Computed:            true,
+							MarkdownDescription: "The agent version the link goes to.",
+						},
+						"transfers_control": schema.BoolAttribute{
+							Computed:            true,
+							MarkdownDescription: "Whether the agent at the end of the link takes over.",
+						},
+						"responses": meshResponsesDataSourceAttribute("What the agent at the end of the link can send back."),
+					},
+				},
 			},
 			"memory_store_id": schema.StringAttribute{
 				MarkdownDescription: "ID of the memory store the mesh reads and writes, if it has one",

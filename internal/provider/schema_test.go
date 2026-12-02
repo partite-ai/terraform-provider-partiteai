@@ -139,12 +139,9 @@ func TestEveryResourceHasADataSource(t *testing.T) {
 func TestIDIsComputed(t *testing.T) {
 	t.Parallel()
 
-	// mesh_input is addressed by mesh_id + name, not by an id of its own, and
-	// implements its own ImportState to match.
 	// mesh_version_label manages a column of a mesh version, not an object of
 	// its own, so it is addressed by mesh_version_id.
 	exempt := map[string]bool{
-		"partiteai_mesh_input":         true,
 		"partiteai_mesh_version_label": true,
 	}
 

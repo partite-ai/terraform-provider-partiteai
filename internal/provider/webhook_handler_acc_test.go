@@ -14,11 +14,11 @@ import (
 // code is the file at sourcePath and whose secrets and secrets_version are
 // the given HCL.
 func webhookHandlerAccConfig(sourcePath, secrets string, secretsVersion int) string {
-	return meshInputConfig + fmt.Sprintf(`
+	return meshGraphConfig(meshGraphInput("It worked."), "") + fmt.Sprintf(`
 resource "partiteai_webhook_destination" "test" {
   name       = "acc-webhook"
   mesh_id    = partiteai_mesh.base.id
-  input_name = partiteai_mesh_input.test.name
+  input_name = "acc_input"
   handler = {
     type            = "JAVASCRIPT"
     source_path     = %q

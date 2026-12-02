@@ -68,6 +68,39 @@ BREAKING CHANGES:
   `google_genai.gemini` with an API key.
 * data-source/partiteai_model_provider: `google_genai.vertex` is removed, for
   the same reason.
+* resource/partiteai_mesh_input and resource/partiteai_mesh_link are removed,
+  and so are data-source/partiteai_mesh_input and
+  data-source/partiteai_mesh_link. A mesh version no longer changes after it
+  is saved, and a mesh's graph is saved as a whole. The inputs and links are
+  now the required `inputs` and `links` attributes of `partiteai_mesh`. A
+  change to them, or to `model_set_id`, saves a new version of the mesh.
+  * Inputs and links name agent versions only, with `agent_version_id`,
+    `from_agent_version_id` and `to_agent_version_id`. Use
+    `partiteai_agent.<name>.version_id`, so that saving the agent saves a new
+    mesh version that uses it. `agent_id`, `from_agent_id` and `to_agent_id`
+    are gone.
+  * A link's `transfers_control` and `responses` are required, and its
+    `description` is optional. An input's `responses` is required. Use `[]`
+    for none.
+  * A mesh with no inputs or links needs `inputs = []` and `links = []`.
+  * To move existing configuration: move each input and link block into its
+    mesh's `inputs` and `links`, and remove anything that refers to the old
+    resources, such as `depends_on` and `input_name =
+    partiteai_mesh_input.<name>.name`. Then remove the old resources from
+    state with `terraform state rm`. That doesn't delete them. The next plan
+    should show no change to the mesh. If it does, applying saves a new mesh
+    version.
+* resource/partiteai_mesh: `draft_version_id` is now `latest_version_id`, the
+  ID of the mesh's newest version. Older versions keep the model set and agent
+  versions they use, so a model set or an agent can't be deleted while any
+  version of a mesh uses it. When a mesh stops using one that Terraform will
+  delete, add it to the mesh's `depends_on`.
+* data-source/partiteai_mesh: `draft_version_id` is now `latest_version_id`,
+  and `inputs` and `links` read the latest version's graph.
+* resource/partiteai_mesh_version_label: creating the resource labels the
+  mesh's latest version. Every saved version is frozen now, so creating it no
+  longer freezes a draft or starts a new one. It fails when the latest version
+  already has another label. Labels made before stay on their versions.
 
 FEATURES:
 
@@ -140,15 +173,14 @@ FEATURES:
   `createTaskDefinition`.
 * **New Data Source:** `partiteai_judge_metric`, found by `id` or exact `name`.
 * **New Data Source:** `partiteai_computed_metric`, found by `key`.
-* **New Resource:** `partiteai_mesh_version_label`. Creating one freezes the
-  mesh's draft under `label`, and the mesh gets a new draft. A change to `label`
-  renames that version. Destroying the resource removes the label; the version
-  stays frozen.
+* **New Resource:** `partiteai_mesh_version_label`. Creating one labels the
+  mesh's latest version. A change to `label` renames the label of that
+  version. Destroying the resource removes the label; the version stays.
 * **New Data Source:** `partiteai_mesh_version_label`, found by `mesh_id` and
   `label`.
 * **New Resource:** `partiteai_route`. A route splits the traffic of a mesh
   across its versions by weight, and the weights must add up to 100. A segment
-  without `mesh_version_id` sends its share to the mesh's draft.
+  without `mesh_version_id` sends its share to the mesh's latest version.
 * **New Data Source:** `partiteai_route`, found by `id`.
 * resource/partiteai_mesh: `memory_store_id` attaches a memory store to the
   mesh. Every version of the mesh uses the same store. Removing it detaches

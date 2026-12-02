@@ -33,8 +33,8 @@ type RouteResourceModel struct {
 func (r *RouteResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Splits the traffic of a mesh across its versions by weight.\n\n" +
-			"* A segment without `mesh_version_id` sends its share of the traffic to the mesh's current draft. When a label freezes the draft, the segment follows the new draft.\n" +
-			"* To send traffic to a frozen version, use the `mesh_version_id` of a `partiteai_mesh_version_label` resource.\n" +
+			"* A segment without `mesh_version_id` sends its share of the traffic to the mesh's latest version. Each new version of the mesh takes over that share.\n" +
+			"* To send traffic to one version, use the `mesh_version_id` of a `partiteai_mesh_version_label` resource.\n" +
 			"* The weights must add up to 100. A segment with a weight of 0 gets no traffic.\n" +
 			"* A route that a webhook destination or a schedule uses cannot be deleted.",
 		Attributes: map[string]schema.Attribute{
@@ -60,7 +60,7 @@ func (r *RouteResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 					Attributes: map[string]schema.Attribute{
 						"mesh_version_id": schema.StringAttribute{
 							Optional:            true,
-							MarkdownDescription: "The ID of the mesh version that gets this share of the traffic. If you leave it out, the share goes to the mesh's draft.",
+							MarkdownDescription: "The ID of the mesh version that gets this share of the traffic. If you leave it out, the share goes to the mesh's latest version.",
 						},
 						"weight": schema.Int64Attribute{
 							Required:            true,

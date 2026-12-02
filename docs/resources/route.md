@@ -4,15 +4,15 @@ page_title: "partiteai_route Resource - partiteai"
 subcategory: ""
 description: |-
   Splits the traffic of a mesh across its versions by weight.
-  A segment without mesh_version_id sends its share of the traffic to the mesh's current draft. When a label freezes the draft, the segment follows the new draft.To send traffic to a frozen version, use the mesh_version_id of a partiteai_mesh_version_label resource.The weights must add up to 100. A segment with a weight of 0 gets no traffic.A route that a webhook destination or a schedule uses cannot be deleted.
+  A segment without mesh_version_id sends its share of the traffic to the mesh's latest version. Each new version of the mesh takes over that share.To send traffic to one version, use the mesh_version_id of a partiteai_mesh_version_label resource.The weights must add up to 100. A segment with a weight of 0 gets no traffic.A route that a webhook destination or a schedule uses cannot be deleted.
 ---
 
 # partiteai_route (Resource)
 
 Splits the traffic of a mesh across its versions by weight.
 
-* A segment without `mesh_version_id` sends its share of the traffic to the mesh's current draft. When a label freezes the draft, the segment follows the new draft.
-* To send traffic to a frozen version, use the `mesh_version_id` of a `partiteai_mesh_version_label` resource.
+* A segment without `mesh_version_id` sends its share of the traffic to the mesh's latest version. Each new version of the mesh takes over that share.
+* To send traffic to one version, use the `mesh_version_id` of a `partiteai_mesh_version_label` resource.
 * The weights must add up to 100. A segment with a weight of 0 gets no traffic.
 * A route that a webhook destination or a schedule uses cannot be deleted.
 
@@ -44,4 +44,4 @@ Required:
 
 Optional:
 
-- `mesh_version_id` (String) The ID of the mesh version that gets this share of the traffic. If you leave it out, the share goes to the mesh's draft.
+- `mesh_version_id` (String) The ID of the mesh version that gets this share of the traffic. If you leave it out, the share goes to the mesh's latest version.

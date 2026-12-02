@@ -2,85 +2,18 @@ package provider
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
-// meshInputImportID builds the composite id the mesh_input resource imports by.
-func meshInputImportID(name string) resource.ImportStateIdFunc {
-	return func(s *terraform.State) (string, error) {
-		rs, ok := s.RootModule().Resources[name]
-		if !ok {
-			return "", fmt.Errorf("%s not in state", name)
-		}
-		return rs.Primary.Attributes["mesh_id"] + ":" + rs.Primary.Attributes["name"], nil
-	}
-}
+const meshBase = "partiteai_mesh.base"
 
-// meshLinkImportID builds the composite id the mesh_link resource imports by.
-func meshLinkImportID(name string) resource.ImportStateIdFunc {
-	return func(s *terraform.State) (string, error) {
-		rs, ok := s.RootModule().Resources[name]
-		if !ok {
-			return "", fmt.Errorf("%s not in state", name)
-		}
-		return rs.Primary.Attributes["mesh_id"] + ":" + rs.Primary.Attributes["id"], nil
-	}
-}
-
-const meshInputConfig = baseMesh + baseAgent + `
-resource "partiteai_mesh_input" "test" {
-  mesh_id  = partiteai_mesh.base.id
-  agent_id = partiteai_agent.base.id
-  name     = "acc_input"
-
-  responses = [
-    {
-      name        = "success"
-      description = "It worked."
-      message_type = jsonencode({
-        type = "object"
-        properties = {
-          answer = { type = "string", description = "The answer." }
-        }
-        required = ["answer"]
-      })
-    },
-  ]
-}
-`
-
-func TestAccMeshInput_basic(t *testing.T) {
-	accTest(t,
-		resource.TestStep{
-			Config: meshInputConfig,
-			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("partiteai_mesh_input.test", "name", "acc_input"),
-				resource.TestCheckResourceAttr("partiteai_mesh_input.test", "responses.#", "1"),
-			),
-		},
-		resource.TestStep{
-			Config:            meshInputConfig,
-			ResourceName:      "partiteai_mesh_input.test",
-			ImportState:       true,
-			ImportStateIdFunc: meshInputImportID("partiteai_mesh_input.test"),
-			ImportStateVerify: true,
-			// mesh_input has no id of its own, so tell the framework which
-			// attributes identify the imported object.
-			ImportStateVerifyIdentifierAttribute: "name",
-		},
-	)
-}
-
-// A link's source agent has to already be in the mesh, so the fixture reaches
-// the mesh through an input on the source agent first. meshLinkBase is
-// everything around the link, so a step can drop the link on its own.
-const meshLinkBase = meshInputConfig + meshLinkToAgent
-
-// meshLinkToAgent is the target agent of the link, as partiteai_agent.to.
-const meshLinkToAgent = `
+// meshGraphToAgent is partiteai_agent.to, which the links of the graph tests
+// go to. They start from partiteai_agent.base, where requests enter.
+const meshGraphToAgent = `
 resource "partiteai_agent" "to" {
   name               = "link-to"
   model_complexity   = "LOW"
@@ -89,90 +22,274 @@ resource "partiteai_agent" "to" {
 }
 `
 
-func meshLinkConfigWith(name, description string, transfersControl bool) string {
-	return meshLinkBase + meshLinkBlock(name, description, transfersControl)
+// meshGraphConfig is partiteai_mesh.base with the given elements of inputs
+// and links.
+func meshGraphConfig(inputs, links string) string {
+	return meshGraphConfigWithBaseAgent(baseAgent, inputs, links)
 }
 
-// meshLinkBlock is partiteai_mesh_link.test, from partiteai_agent.base to
-// partiteai_agent.to.
-func meshLinkBlock(name, description string, transfersControl bool) string {
+// meshGraphConfigWithBaseAgent is meshGraphConfig with the given block as
+// partiteai_agent.base. An older version of the mesh can still use
+// partiteai_agent.to after the links stop naming it, so the mesh depends on it
+// and a destroy deletes the mesh first.
+func meshGraphConfigWithBaseAgent(baseAgentBlock, inputs, links string) string {
+	return baseChain + baseAgentBlock + meshGraphToAgent + `
+resource "partiteai_mesh" "base" {
+  name         = "base-mesh"
+  model_set_id = partiteai_model_set.base.id
+  depends_on   = [partiteai_agent.to]
+  inputs       = [` + inputs + `]
+  links        = [` + links + `]
+}
+`
+}
+
+// meshGraphInput is an input named acc_input on partiteai_agent.base, whose
+// one response has the given description.
+func meshGraphInput(responseDescription string) string {
 	return fmt.Sprintf(`
-resource "partiteai_mesh_link" "test" {
-  # The source agent reaches the mesh through the input, on the way in and on
-  # the way out. Terraform cannot infer that from the attributes alone.
-  depends_on = [partiteai_mesh_input.test]
-
-  mesh_id             = partiteai_mesh.base.id
-  from_agent_id       = partiteai_agent.base.id
-  to_agent_version_id = partiteai_agent.to.version_id
-
-  name              = %q
-  description       = %q
-  transfers_control = %t
-
-  responses = [
     {
-      name        = "done"
-      description = "Finished."
-      message_type = jsonencode({
-        type = "object"
-        properties = {
-          answer = { type = "string", description = "The answer." }
-        }
-        required = ["answer"]
-      })
+      name             = "acc_input"
+      agent_version_id = partiteai_agent.base.version_id
+      responses = [
+        {
+          name        = "success"
+          description = %q
+          message_type = jsonencode({
+            type = "object"
+            properties = {
+              answer = { type = "string", description = "The answer." }
+            }
+            required = ["answer"]
+          })
+        },
+      ]
     },
-  ]
-}
-`, name, description, transfersControl)
+`, responseDescription)
 }
 
-var meshLinkConfig = meshLinkConfigWith("acc_link", "From one agent to the next.", false)
+// meshGraphCallLink is a link from partiteai_agent.base to
+// partiteai_agent.to that returns control, with one response.
+func meshGraphCallLink(name string) string {
+	return fmt.Sprintf(`
+    {
+      name                  = %q
+      description           = "From one agent to the next."
+      from_agent_version_id = partiteai_agent.base.version_id
+      to_agent_version_id   = partiteai_agent.to.version_id
+      transfers_control     = false
+      responses = [
+        {
+          name        = "done"
+          description = "Finished."
+          message_type = jsonencode({
+            type = "object"
+            properties = {
+              answer = { type = "string", description = "The answer." }
+            }
+            required = ["answer"]
+          })
+        },
+      ]
+    },
+`, name)
+}
 
-func TestAccMeshLink_basic(t *testing.T) {
+// meshGraphTransferLink is a link from partiteai_agent.base to
+// partiteai_agent.to that hands over control, with no description and no
+// responses.
+const meshGraphTransferLink = `
+    {
+      name                  = "hand_over"
+      from_agent_version_id = partiteai_agent.base.version_id
+      to_agent_version_id   = partiteai_agent.to.version_id
+      transfers_control     = true
+      responses             = []
+    },
+`
+
+// meshFirstVersionLabel labels the mesh's first version, so a later step can
+// tell whether the mesh saved a new one.
+const meshFirstVersionLabel = `
+resource "partiteai_mesh_version_label" "first" {
+  mesh_id = partiteai_mesh.base.id
+  label   = "first"
+}
+`
+
+// meshSavedANewVersion checks whether the mesh's latest version is still the
+// one the label meshFirstVersionLabel made holds.
+func meshSavedANewVersion(saved bool) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		mesh, ok := s.RootModule().Resources[meshBase]
+		if !ok {
+			return fmt.Errorf("%s is not in state", meshBase)
+		}
+		label, ok := s.RootModule().Resources["partiteai_mesh_version_label.first"]
+		if !ok {
+			return fmt.Errorf("partiteai_mesh_version_label.first is not in state")
+		}
+		latest := mesh.Primary.Attributes["latest_version_id"]
+		first := label.Primary.Attributes["mesh_version_id"]
+		if saved && latest == first {
+			return fmt.Errorf("the mesh's latest version is still its first version, %s", first)
+		}
+		if !saved && latest != first {
+			return fmt.Errorf("the mesh saved a new version %s; want it to stay at %s", latest, first)
+		}
+		return nil
+	}
+}
+
+func TestAccMesh_graph(t *testing.T) {
+	withCallLink := meshGraphConfig(meshGraphInput("It worked."), meshGraphCallLink("call_next")) + meshFirstVersionLabel
+	withTransferLink := meshGraphConfig(meshGraphInput("It worked."), meshGraphTransferLink) + meshFirstVersionLabel
 	accTest(t,
 		resource.TestStep{
-			Config: meshLinkConfig,
+			Config: withCallLink,
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "name", "acc_link"),
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "transfers_control", "false"),
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "responses.#", "1"),
-				resource.TestCheckResourceAttrSet("partiteai_mesh_link.test", "id"),
+				resource.TestCheckResourceAttr(meshBase, "inputs.#", "1"),
+				resource.TestCheckTypeSetElemNestedAttrs(meshBase, "inputs.*", map[string]string{
+					"name":        "acc_input",
+					"responses.#": "1",
+				}),
+				resource.TestCheckTypeSetElemAttrPair(meshBase, "inputs.*.agent_version_id", "partiteai_agent.base", "version_id"),
+				resource.TestCheckResourceAttr(meshBase, "links.#", "1"),
+				resource.TestCheckTypeSetElemNestedAttrs(meshBase, "links.*", map[string]string{
+					"name":              "call_next",
+					"description":       "From one agent to the next.",
+					"transfers_control": "false",
+					"responses.#":       "1",
+				}),
+				resource.TestCheckTypeSetElemAttrPair(meshBase, "links.*.to_agent_version_id", "partiteai_agent.to", "version_id"),
+				resource.TestCheckResourceAttrPair(meshBase, "latest_version_id", "partiteai_mesh_version_label.first", "mesh_version_id"),
 			),
 		},
-		// A link is updated by its stable id, which is a different query from
-		// the one that reads it.
 		resource.TestStep{
-			Config: meshLinkConfigWith("acc_link_renamed", "Now it transfers control.", true),
+			Config: withTransferLink,
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "name", "acc_link_renamed"),
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "description", "Now it transfers control."),
-				resource.TestCheckResourceAttr("partiteai_mesh_link.test", "transfers_control", "true"),
+				meshSavedANewVersion(true),
+				resource.TestCheckTypeSetElemNestedAttrs(meshBase, "links.*", map[string]string{
+					"name":              "hand_over",
+					"transfers_control": "true",
+					"responses.#":       "0",
+				}),
 			),
 		},
 		resource.TestStep{
-			Config:            meshLinkConfigWith("acc_link_renamed", "Now it transfers control.", true),
-			ResourceName:      "partiteai_mesh_link.test",
+			Config:            withTransferLink,
+			ResourceName:      meshBase,
 			ImportState:       true,
-			ImportStateIdFunc: meshLinkImportID("partiteai_mesh_link.test"),
 			ImportStateVerify: true,
 		},
-		// Dropping the link while its mesh stays is the delete path on its own.
-		// It is worth a step of its own because a delete that fails only at
-		// teardown reports as "dangling resources" against the whole test
-		// rather than against the thing that broke.
 		resource.TestStep{
-			Config: meshLinkBase,
-			Check:  resourceAbsent("partiteai_mesh_link.test"),
+			Config: meshGraphConfig(meshGraphInput("It worked."), "") + meshFirstVersionLabel,
+			Check:  resource.TestCheckResourceAttr(meshBase, "links.#", "0"),
 		},
 	)
 }
 
-const webhookConfig = meshInputConfig + `
+// Saving an agent makes a new agent version, and the mesh follows it with a
+// new mesh version.
+func TestAccMesh_agentChangeSavesAMeshVersion(t *testing.T) {
+	instructions := func(text string) string {
+		return meshGraphConfigWithBaseAgent(fmt.Sprintf(`
+resource "partiteai_agent" "base" {
+  name               = "base-agent"
+  model_complexity   = "MEDIUM"
+  task_instructions  = %q
+  input_message_type = jsonencode({ type = "object", properties = {} })
+}
+`, text), meshGraphInput("It worked."), "") + meshFirstVersionLabel
+	}
+	accTest(t,
+		resource.TestStep{
+			Config: instructions("Answer the question."),
+		},
+		resource.TestStep{
+			Config: instructions("Answer the question briefly."),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				meshSavedANewVersion(true),
+				resource.TestCheckTypeSetElemAttrPair(meshBase, "inputs.*.agent_version_id", "partiteai_agent.base", "version_id"),
+			),
+		},
+	)
+}
+
+// An agent's name is not versioned. Its version ID is unknown while the rename
+// is planned, but once it is known to be the same, the mesh saves nothing.
+func TestAccMesh_agentRenameKeepsTheMeshVersion(t *testing.T) {
+	named := func(name string) string {
+		return meshGraphConfigWithBaseAgent(fmt.Sprintf(`
+resource "partiteai_agent" "base" {
+  name               = %q
+  model_complexity   = "MEDIUM"
+  task_instructions  = "Answer the question."
+  input_message_type = jsonencode({ type = "object", properties = {} })
+}
+`, name), meshGraphInput("It worked."), "") + meshFirstVersionLabel
+	}
+	accTest(t,
+		resource.TestStep{
+			Config: named("base-agent"),
+		},
+		resource.TestStep{
+			Config: named("renamed-agent"),
+			Check:  meshSavedANewVersion(false),
+		},
+	)
+}
+
+func TestAccMesh_modelSetChangeSavesAVersion(t *testing.T) {
+	modelSet := func(id string) string {
+		return baseChain + baseAgent + meshFirstVersionLabel + `
+resource "partiteai_model_set" "other" {
+  name = "other-set"
+  default_model_profile = {
+    id = partiteai_model_profile.base.id
+  }
+  rules = []
+}
+
+resource "partiteai_mesh" "base" {
+  name         = "base-mesh"
+  model_set_id = ` + id + `
+  # The first version keeps using the first model set.
+  depends_on   = [partiteai_model_set.base]
+  inputs       = [` + meshGraphInput("It worked.") + `]
+  links        = []
+}
+`
+	}
+	accTest(t,
+		resource.TestStep{
+			Config: modelSet("partiteai_model_set.base.id"),
+		},
+		resource.TestStep{
+			Config: modelSet("partiteai_model_set.other.id"),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				meshSavedANewVersion(true),
+				resource.TestCheckResourceAttrPair(meshBase, "model_set_id", "partiteai_model_set.other", "id"),
+				resource.TestCheckResourceAttr(meshBase, "inputs.#", "1"),
+			),
+		},
+	)
+}
+
+// The server checks the graph as a whole. A link from an agent that no input
+// reaches is refused.
+func TestAccMesh_unreachableLinkIsRefused(t *testing.T) {
+	accTest(t, resource.TestStep{
+		Config:      meshGraphConfig("", meshGraphCallLink("call_next")),
+		ExpectError: regexp.MustCompile(`(?s)no\s+input\s+of\s+the\s+mesh\s+reaches`),
+	})
+}
+
+var webhookConfig = meshGraphConfig(meshGraphInput("It worked."), "") + `
 resource "partiteai_webhook_destination" "test" {
   name       = "acc-webhook"
   mesh_id    = partiteai_mesh.base.id
-  input_name = partiteai_mesh_input.test.name
+  input_name = "acc_input"
 }
 
 data "partiteai_webhook_destination" "test" {
@@ -253,17 +370,6 @@ func apiKeyTokenMatchesKidAndSecret(name string) resource.TestCheckFunc {
 		want := "prt_ak_" + attrs["kid"] + "_" + attrs["secret"]
 		if attrs["kid"] == "" || attrs["secret"] == "" || attrs["token"] != want {
 			return fmt.Errorf("%s: token does not match prt_ak_<kid>_<secret>", name)
-		}
-		return nil
-	}
-}
-
-// resourceAbsent asserts a resource is gone from state, which is what a
-// successful delete leaves behind.
-func resourceAbsent(name string) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		if _, ok := s.RootModule().Resources[name]; ok {
-			return fmt.Errorf("%s is still in state", name)
 		}
 		return nil
 	}

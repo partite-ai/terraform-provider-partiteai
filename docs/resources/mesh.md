@@ -3,12 +3,18 @@
 page_title: "partiteai_mesh Resource - partiteai"
 subcategory: ""
 description: |-
-  Mesh resource
+  A mesh. Its model set, inputs and links make up its latest version. A change to any of them saves a new version of the mesh, which becomes the latest version. A saved version never changes. The name, description, tags, memory store and boundaries belong to the mesh and apply to all of its versions.
+  Name agent versions with the version_id of a partiteai_agent. Saving the agent makes a new agent version, and the mesh then saves a new version that uses it.
+  Older versions of the mesh keep the model set and agent versions they use, so a model set or an agent can't be deleted while any version of a mesh uses it. When the mesh stops using one that Terraform will delete, add it to the mesh's depends_on, so that a destroy deletes the mesh first. To delete it while the mesh stays, first delete the mesh versions that use it.
 ---
 
 # partiteai_mesh (Resource)
 
-Mesh resource
+A mesh. Its model set, inputs and links make up its latest version. A change to any of them saves a new version of the mesh, which becomes the latest version. A saved version never changes. The name, description, tags, memory store and boundaries belong to the mesh and apply to all of its versions.
+
+Name agent versions with the `version_id` of a `partiteai_agent`. Saving the agent makes a new agent version, and the mesh then saves a new version that uses it.
+
+Older versions of the mesh keep the model set and agent versions they use, so a model set or an agent can't be deleted while any version of a mesh uses it. When the mesh stops using one that Terraform will delete, add it to the mesh's `depends_on`, so that a destroy deletes the mesh first. To delete it while the mesh stays, first delete the mesh versions that use it.
 
 
 
@@ -17,7 +23,9 @@ Mesh resource
 
 ### Required
 
-- `model_set_id` (String) Model set ID associated with the mesh
+- `inputs` (Attributes Set) Where requests enter the mesh. Changing them saves a new version. (see [below for nested schema](#nestedatt--inputs))
+- `links` (Attributes Set) What one agent of the mesh can send another. Changing them saves a new version. Two links can't join the same pair of agent versions, and the agent version a link starts from has to be reached from an input. (see [below for nested schema](#nestedatt--links))
+- `model_set_id` (String) ID of the model set of the mesh's latest version. Changing it saves a new version.
 - `name` (String) Resource name
 
 ### Optional
@@ -30,9 +38,55 @@ Mesh resource
 ### Read-Only
 
 - `created_at` (String) Timestamp when the resource was created
-- `draft_version_id` (String) Draft version ID of the mesh
 - `id` (String) Resource identifier
+- `latest_version_id` (String) ID of the mesh's latest version. It changes when `model_set_id`, `inputs` or `links` change.
 - `updated_at` (String) Timestamp when the resource was last updated
+
+<a id="nestedatt--inputs"></a>
+### Nested Schema for `inputs`
+
+Required:
+
+- `agent_version_id` (String) The agent version that takes the requests that enter at this input.
+- `name` (String) The name of the input, unique within the mesh. Requests name the input they enter at.
+- `responses` (Attributes Set) What the mesh can answer a request that enters at this input with. Can be empty. (see [below for nested schema](#nestedatt--inputs--responses))
+
+<a id="nestedatt--inputs--responses"></a>
+### Nested Schema for `inputs.responses`
+
+Required:
+
+- `description` (String) When to answer this way. Agents see it when they pick a response.
+- `message_type` (String) The JSON Schema of the response message.
+- `name` (String) The name of the response, unique within its input or link. Agents see it as one of the ways they can answer.
+
+
+
+<a id="nestedatt--links"></a>
+### Nested Schema for `links`
+
+Required:
+
+- `from_agent_version_id` (String) The agent version the link starts from.
+- `name` (String) The name of the tool the agent at the start of the link calls to use it.
+- `responses` (Attributes Set) What the agent at the end of the link can send back. Empty only for a link that transfers control. (see [below for nested schema](#nestedatt--links--responses))
+- `to_agent_version_id` (String) The agent version the link goes to.
+- `transfers_control` (Boolean) Whether the agent at the end of the link takes over. A link that doesn't transfer control returns to the agent it started from, and needs at least one response.
+
+Optional:
+
+- `description` (String) When and how to use the link. The agent at the start of the link sees it.
+
+<a id="nestedatt--links--responses"></a>
+### Nested Schema for `links.responses`
+
+Required:
+
+- `description` (String) When to answer this way. Agents see it when they pick a response.
+- `message_type` (String) The JSON Schema of the response message.
+- `name` (String) The name of the response, unique within its input or link. Agents see it as one of the ways they can answer.
+
+
 
 <a id="nestedatt--tags"></a>
 ### Nested Schema for `tags`

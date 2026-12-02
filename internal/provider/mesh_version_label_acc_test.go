@@ -3,7 +3,6 @@ package provider
 import (
 	"fmt"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -13,48 +12,20 @@ import (
 
 // labelMesh is a mesh with one input.
 func labelMesh() string {
-	return labelMeshOn("x", "partiteai_agent.base")
+	return meshGraphConfig(meshGraphInput("It worked."), "")
 }
 
-// labelMeshOn is labelMesh with a mesh that depends on the given agents. A
-// frozen version keeps references to the agent versions it uses, so a destroy
-// must delete the mesh, and with it its frozen versions, before the agents.
-func labelMeshOn(description string, agents ...string) string {
-	return baseChain + baseAgent + fmt.Sprintf(`
-resource "partiteai_mesh" "base" {
-  name         = "base-mesh"
-  model_set_id = partiteai_model_set.base.id
-  depends_on   = [%s]
-}
-
-resource "partiteai_mesh_input" "test" {
-  mesh_id  = partiteai_mesh.base.id
-  agent_id = partiteai_agent.base.id
-  name     = "acc_input"
-
-  responses = [
-    {
-      name        = "success"
-      description = %q
-      message_type = jsonencode({
-        type = "object"
-        properties = {
-          answer = { type = "string", description = "The answer." }
-        }
-        required = ["answer"]
-      })
-    },
-  ]
-}
-`, strings.Join(agents, ", "), description)
+// labelMeshChanged is labelMesh with a change to the input, so applying it
+// saves a new version of the mesh.
+func labelMeshChanged() string {
+	return meshGraphConfig(meshGraphInput("It still works."), "")
 }
 
 func labelBlock(name, label string) string {
 	return fmt.Sprintf(`
 resource "partiteai_mesh_version_label" %q {
-  mesh_id    = partiteai_mesh.base.id
-  label      = %q
-  depends_on = [partiteai_mesh_input.test]
+  mesh_id = partiteai_mesh.base.id
+  label   = %q
 }
 `, name, label)
 }
@@ -117,22 +88,62 @@ func TestAccMeshVersionLabel_destroyRemovesTheLabel(t *testing.T) {
 	)
 }
 
-// After a label, the input and the link read a new draft. The empty-plan
-// check that runAcc adds after apply and refresh is the main assertion.
-func TestAccMeshVersionLabel_inputsAndLinksPlanCleanAfterALabel(t *testing.T) {
+// A label stays on the version it labeled when the mesh saves a new one.
+func TestAccMeshVersionLabel_staysOnItsVersion(t *testing.T) {
 	accTest(t,
 		resource.TestStep{
-			Config: labelMeshOn("It worked.", "partiteai_agent.base", "partiteai_agent.to") +
-				meshLinkToAgent +
-				meshLinkBlock("acc_link", "From one agent to the next.", false) + `
-resource "partiteai_mesh_version_label" "test" {
-  mesh_id    = partiteai_mesh.base.id
-  label      = "graph"
-  depends_on = [partiteai_mesh_input.test, partiteai_mesh_link.test]
-}
-`,
+			Config: labelMesh() + labelBlock("a", "stable"),
+			Check:  resource.TestCheckResourceAttrPair(labelA, "mesh_version_id", meshBase, "latest_version_id"),
+		},
+		resource.TestStep{
+			Config: labelMeshChanged() + labelBlock("a", "stable"),
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(labelA, plancheck.ResourceActionNoop),
+				},
+			},
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(labelA, "ordinal", "1"),
+				labelIsNotOnTheLatestVersion(labelA),
+			),
 		},
 	)
+}
+
+// A version has at most one label, so a second label for the same latest
+// version is refused rather than replacing the first.
+func TestAccMeshVersionLabel_secondLabelOnTheLatestVersionFails(t *testing.T) {
+	accTest(t,
+		resource.TestStep{
+			Config: labelMesh() + labelBlock("a", "one") + `
+resource "partiteai_mesh_version_label" "b" {
+  mesh_id    = partiteai_mesh.base.id
+  label      = "two"
+  depends_on = [partiteai_mesh_version_label.a]
+}
+`,
+			ExpectError: regexp.MustCompile(`(?s)already\s+has\s+the\s+label\s+"one"`),
+		},
+	)
+}
+
+// labelIsNotOnTheLatestVersion checks that the label's version is not the
+// mesh's latest version.
+func labelIsNotOnTheLatestVersion(name string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		label, ok := s.RootModule().Resources[name]
+		if !ok {
+			return fmt.Errorf("%s is not in state", name)
+		}
+		mesh, ok := s.RootModule().Resources[meshBase]
+		if !ok {
+			return fmt.Errorf("%s is not in state", meshBase)
+		}
+		if label.Primary.Attributes["mesh_version_id"] == mesh.Primary.Attributes["latest_version_id"] {
+			return fmt.Errorf("%s labels the mesh's latest version", name)
+		}
+		return nil
+	}
 }
 
 func TestAccMeshVersionLabel_emptyLabelFails(t *testing.T) {

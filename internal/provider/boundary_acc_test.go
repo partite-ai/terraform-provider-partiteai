@@ -53,6 +53,8 @@ resource "partiteai_boundary" "test" {
 resource "partiteai_mesh" "test" {
   name         = "acc-bounded-mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 `
 
@@ -63,6 +65,8 @@ func TestAccBoundary_basic(t *testing.T) {
 resource "partiteai_mesh" "test" {
   name         = "acc-bounded-mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
   boundary_ids = [partiteai_boundary.test.id]
 }
 

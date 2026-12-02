@@ -124,28 +124,11 @@ func TestAccEnterprise_meshChain(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: tenant.ProviderConfig() + baseMesh + baseAgent + `
-resource "partiteai_mesh_input" "entry" {
-  mesh_id  = partiteai_mesh.base.id
-  agent_id = partiteai_agent.base.id
-  name     = "entry"
-
-  responses = [
-    {
-      name        = "done"
-      description = "Finished."
-      message_type = jsonencode({
-        type       = "object"
-        properties = { answer = { type = "string", description = "The answer." } }
-        required   = ["answer"]
-      })
-    },
-  ]
-}
-`,
+				Config: tenant.ProviderConfig() + meshGraphConfig(meshGraphInput("Finished."), meshGraphCallLink("call_next")),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrSet("partiteai_mesh.base", "draft_version_id"),
-					resource.TestCheckResourceAttr("partiteai_mesh_input.entry", "name", "entry"),
+					resource.TestCheckResourceAttrSet(meshBase, "latest_version_id"),
+					resource.TestCheckResourceAttr(meshBase, "inputs.#", "1"),
+					resource.TestCheckResourceAttr(meshBase, "links.#", "1"),
 				),
 			},
 		},

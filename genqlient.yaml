@@ -19,8 +19,6 @@ bindings:
     type: string
   LinkID:
     type: string
-  LinkStableID:
-    type: string
   McpConnectionID:
     type: string
   McpConnectionSubscriptionID:
@@ -113,14 +111,6 @@ bindings:
     type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.NewMesh"
   UpdateMesh:
     type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.UpdateMesh"
-  NewLink:
-    type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.NewLink"
-  UpdateLink:
-    type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.UpdateLink"
-  NewInput:
-    type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.NewInput"
-  UpdateInput:
-    type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.UpdateInput"
   NewWebhookDestination:
     type: "*github.com/partite-ai/terraform-provider-partiteai/internal/graphql.NewWebhookDestination"
   UpdateWebhookDestination:

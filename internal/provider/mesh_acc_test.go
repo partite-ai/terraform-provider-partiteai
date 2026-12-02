@@ -13,6 +13,8 @@ func TestAccMesh_basic(t *testing.T) {
 resource "partiteai_mesh" "test" {
   name         = "acc-mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 
 data "partiteai_mesh" "test" {
@@ -21,7 +23,7 @@ data "partiteai_mesh" "test" {
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("partiteai_mesh.test", "name", "acc-mesh"),
-				resource.TestCheckResourceAttrSet("partiteai_mesh.test", "draft_version_id"),
+				resource.TestCheckResourceAttrSet("partiteai_mesh.test", "latest_version_id"),
 				resource.TestCheckResourceAttrPair(
 					"partiteai_mesh.test", "model_set_id",
 					"partiteai_model_set.base", "id"),
@@ -36,6 +38,8 @@ resource "partiteai_mesh" "test" {
   name         = "acc-mesh-renamed"
   description  = "a described mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 `,
 			Check: resource.TestCheckResourceAttr("partiteai_mesh.test", "name", "acc-mesh-renamed"),
@@ -46,6 +50,8 @@ resource "partiteai_mesh" "test" {
   name         = "acc-mesh-renamed"
   description  = "a described mesh"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
 }
 `,
 			ResourceName:      "partiteai_mesh.test",
@@ -246,6 +252,8 @@ resource "partiteai_memory_store" "second" {
 resource "partiteai_mesh" "test" {
   name         = "acc-mesh-memory"
   model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
   ` + memoryStoreLine + `
 }
 

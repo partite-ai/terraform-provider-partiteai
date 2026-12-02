@@ -31,5 +31,5 @@ Finds a route by its ID.
 
 Read-Only:
 
-- `mesh_version_id` (String) The ID of the mesh version that gets this share of the traffic. If it is null, the share goes to the mesh's draft.
+- `mesh_version_id` (String) The ID of the mesh version that gets this share of the traffic. If it is null, the share goes to the mesh's latest version.
 - `weight` (Number) The share of the traffic, as a percentage.

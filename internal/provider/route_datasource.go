@@ -52,7 +52,7 @@ func (d *RouteDataSource) Schema(ctx context.Context, req datasource.SchemaReque
 					Attributes: map[string]schema.Attribute{
 						"mesh_version_id": schema.StringAttribute{
 							Computed:            true,
-							MarkdownDescription: "The ID of the mesh version that gets this share of the traffic. If it is null, the share goes to the mesh's draft.",
+							MarkdownDescription: "The ID of the mesh version that gets this share of the traffic. If it is null, the share goes to the mesh's latest version.",
 						},
 						"weight": schema.Int64Attribute{
 							Computed:            true,
