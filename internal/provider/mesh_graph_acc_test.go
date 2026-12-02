@@ -268,3 +268,91 @@ func resourceAbsent(name string) resource.TestCheckFunc {
 		return nil
 	}
 }
+
+// meshGraphPinnedConfig pins an input and a link to an agent's version, the
+// way a configuration follows its agents. instructions changes that agent.
+func meshGraphPinnedConfig(instructions string) string {
+	return baseMesh + meshLinkToAgent + fmt.Sprintf(`
+resource "partiteai_agent" "from" {
+  name               = "pinned-from"
+  model_complexity   = "MEDIUM"
+  task_instructions  = %q
+  input_message_type = jsonencode({ type = "object", properties = {} })
+}
+
+resource "partiteai_mesh_input" "pinned" {
+  mesh_id          = partiteai_mesh.base.id
+  agent_version_id = partiteai_agent.from.version_id
+  name             = "pinned_input"
+
+  responses = [
+    {
+      name         = "done"
+      description  = "Finished."
+      message_type = jsonencode({ type = "object", properties = { answer = { type = "string", description = "The answer." } }, required = ["answer"] })
+    },
+  ]
+}
+
+resource "partiteai_mesh_link" "pinned" {
+  depends_on = [partiteai_mesh_input.pinned]
+
+  mesh_id               = partiteai_mesh.base.id
+  from_agent_version_id = partiteai_agent.from.version_id
+  to_agent_version_id   = partiteai_agent.to.version_id
+
+  name              = "pinned_link"
+  description       = "From the pinned agent to the next."
+  transfers_control = false
+
+  responses = [
+    {
+      name         = "done"
+      description  = "Finished."
+      message_type = jsonencode({ type = "object", properties = { answer = { type = "string", description = "The answer." } }, required = ["answer"] })
+    },
+  ]
+}
+`, instructions)
+}
+
+// Changing an agent makes a new version of it. The input and the link that
+// follow that agent move to the new version in the same apply, and the link
+// keeps its id.
+func TestAccMeshGraph_agentChangeMovesPinnedInputAndLink(t *testing.T) {
+	var versionID, linkID string
+	accTest(t,
+		resource.TestStep{
+			Config: meshGraphPinnedConfig("Answer the question."),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttrWith("partiteai_agent.from", "version_id", func(id string) error {
+					versionID = id
+					return nil
+				}),
+				resource.TestCheckResourceAttrWith("partiteai_mesh_link.pinned", "id", func(id string) error {
+					linkID = id
+					return nil
+				}),
+			),
+		},
+		resource.TestStep{
+			Config: meshGraphPinnedConfig("Answer the question in one sentence."),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttrWith("partiteai_agent.from", "version_id", func(id string) error {
+					if id == versionID {
+						return fmt.Errorf("agent version_id stayed %s", versionID)
+					}
+					return nil
+				}),
+				resource.TestCheckResourceAttrPair("partiteai_mesh_input.pinned", "agent_version_id", "partiteai_agent.from", "version_id"),
+				resource.TestCheckResourceAttrPair("partiteai_mesh_link.pinned", "from_agent_version_id", "partiteai_agent.from", "version_id"),
+				resource.TestCheckResourceAttrWith("partiteai_mesh_link.pinned", "id", func(id string) error {
+					if id != linkID {
+						return fmt.Errorf("link id changed from %s to %s", linkID, id)
+					}
+					return nil
+				}),
+			),
+		},
+	)
+}

@@ -181,3 +181,9 @@ DEPRECATIONS:
   an error.
 * resource/partiteai_api_key, data-source/partiteai_api_key: `secret`. Use
   `token`.
+
+BUG FIXES:
+
+* resource/partiteai_agent: a change to an agent moves the mesh drafts that use
+  it to the new version in the same request. An input and a link that follow
+  the agent through `version_id` no longer fail with "no mesh draft has link".

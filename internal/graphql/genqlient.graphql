@@ -69,7 +69,7 @@ mutation CreateAgent($input: NewAgent!) {
 }
 
 mutation ModifyAgent($id: AgentID!, $input: UpdateAgent!) {
-  updateAgent(agentID: $id, input: $input) {
+  updateAgent(agentID: $id, input: $input, updateDraftMeshes: true) {
     # @genqlient(flatten: true)
     agent {
       ...AgentDetails

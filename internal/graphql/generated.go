@@ -12992,7 +12992,7 @@ func ModifyAccessPointClient(
 // The mutation executed by ModifyAgent.
 const ModifyAgent_Operation = `
 mutation ModifyAgent ($id: AgentID!, $input: UpdateAgent!) {
-	updateAgent(agentID: $id, input: $input) {
+	updateAgent(agentID: $id, input: $input, updateDraftMeshes: true) {
 		agent {
 			... AgentDetails
 		}
