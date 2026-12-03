@@ -3,18 +3,20 @@
 page_title: "partiteai_mesh_version_label Resource - partiteai"
 subcategory: ""
 description: |-
-  Labels a mesh version. Creating the resource labels the mesh's latest version at that time. The resource then follows that version by its ID.
-  The resource names the mesh by mesh_id, so Terraform saves changes to the mesh's model set, inputs and links, which make a new latest version, before it labels.Changing label renames the label of that version. It does not move the label to a newer version. To move the label to the mesh's latest version, run terraform apply -replace=<address>. Terraform removes the label from the old version, then labels the latest.A version has at most one label, so creating the resource fails when the latest version already has another label. Save a new version of the mesh first.Destroying the resource removes the label. The version stays, with its conversations and evaluation runs. If you apply the same configuration again, the resource labels the mesh's latest version, which may not be the old one. To keep the label when you remove the resource, use a removed block that has lifecycle { destroy = false }.A webhook destination or a schedule that names a removed or renamed label fails on its next use.
+  Gives a mesh version a label. Callers that ask for the label run that version.
+  With mesh_version_id, the resource labels that version. Changing mesh_version_id moves the label to the new version. To label the mesh's latest version, use partiteai_mesh.<name>.latest_version_id. The label then moves to each new version the mesh saves.With mesh_id alone, creating the resource labels the mesh's latest version at that time, and the label stays on that version when the mesh saves new ones. The resource names the mesh, so Terraform saves changes to the mesh before it labels. To move the label later, set mesh_version_id.Changing label renames the label of the version.A label names one version of a mesh, so applying the resource moves the label from any other version of the mesh that has it.A version has at most one label. Creating the resource, or moving the label to another version, fails if the version has another label.Destroying the resource removes the label from its version. The version stays, with its conversations and evaluation runs.A webhook destination or a schedule that names a removed or renamed label fails on its next use.
 ---
 
 # partiteai_mesh_version_label (Resource)
 
-Labels a mesh version. Creating the resource labels the mesh's latest version at that time. The resource then follows that version by its ID.
+Gives a mesh version a label. Callers that ask for the label run that version.
 
-* The resource names the mesh by `mesh_id`, so Terraform saves changes to the mesh's model set, inputs and links, which make a new latest version, before it labels.
-* Changing `label` renames the label of that version. It does not move the label to a newer version. To move the label to the mesh's latest version, run `terraform apply -replace=<address>`. Terraform removes the label from the old version, then labels the latest.
-* A version has at most one label, so creating the resource fails when the latest version already has another label. Save a new version of the mesh first.
-* Destroying the resource removes the label. The version stays, with its conversations and evaluation runs. If you apply the same configuration again, the resource labels the mesh's latest version, which may not be the old one. To keep the label when you remove the resource, use a `removed` block that has `lifecycle { destroy = false }`.
+* With `mesh_version_id`, the resource labels that version. Changing `mesh_version_id` moves the label to the new version. To label the mesh's latest version, use `partiteai_mesh.<name>.latest_version_id`. The label then moves to each new version the mesh saves.
+* With `mesh_id` alone, creating the resource labels the mesh's latest version at that time, and the label stays on that version when the mesh saves new ones. The resource names the mesh, so Terraform saves changes to the mesh before it labels. To move the label later, set `mesh_version_id`.
+* Changing `label` renames the label of the version.
+* A label names one version of a mesh, so applying the resource moves the label from any other version of the mesh that has it.
+* A version has at most one label. Creating the resource, or moving the label to another version, fails if the version has another label.
+* Destroying the resource removes the label from its version. The version stays, with its conversations and evaluation runs.
 * A webhook destination or a schedule that names a removed or renamed label fails on its next use.
 
 
@@ -24,10 +26,13 @@ Labels a mesh version. Creating the resource labels the mesh's latest version at
 
 ### Required
 
-- `label` (String) The label of the mesh version. Changing it renames the version.
-- `mesh_id` (String) The ID of the mesh. Changing it replaces the resource.
+- `label` (String) The label. Changing it renames the label of the version.
+
+### Optional
+
+- `mesh_id` (String) The ID of the mesh. With `mesh_id` alone, creating the resource labels the mesh's latest version at that time. With `mesh_version_id` too, it must be the version's mesh. Changing it replaces the resource.
+- `mesh_version_id` (String) The ID of the mesh version to label. Changing it moves the label to that version. Without it, the resource labels the latest version of `mesh_id` when it is created.
 
 ### Read-Only
 
-- `mesh_version_id` (String) The ID of the labeled mesh version.
 - `ordinal` (Number) The ordinal of the labeled mesh version.

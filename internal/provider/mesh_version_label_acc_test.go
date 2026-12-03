@@ -21,6 +21,7 @@ func labelMeshChanged() string {
 	return meshGraphConfig(meshGraphInput("It still works."), "")
 }
 
+// labelBlock labels the mesh's latest version, by mesh_id.
 func labelBlock(name, label string) string {
 	return fmt.Sprintf(`
 resource "partiteai_mesh_version_label" %q {
@@ -29,6 +30,18 @@ resource "partiteai_mesh_version_label" %q {
 }
 `, name, label)
 }
+
+// versionLabelBlock labels the version that versionID, an expression, names.
+func versionLabelBlock(name, versionID, label string) string {
+	return fmt.Sprintf(`
+resource "partiteai_mesh_version_label" %q {
+  mesh_version_id = %s
+  label           = %q
+}
+`, name, versionID, label)
+}
+
+const meshLatestVersionID = "partiteai_mesh.base.latest_version_id"
 
 const labelA = "partiteai_mesh_version_label.a"
 
@@ -72,8 +85,8 @@ func TestAccMeshVersionLabel_basic(t *testing.T) {
 	)
 }
 
-// The last step uses the label again. It succeeds only if the destroy removed
-// the label from the first version.
+// The data source reads in the step after the destroy, since a data source
+// that depends on nothing with a planned change reads before the apply.
 func TestAccMeshVersionLabel_destroyRemovesTheLabel(t *testing.T) {
 	accTest(t,
 		resource.TestStep{
@@ -83,7 +96,13 @@ func TestAccMeshVersionLabel_destroyRemovesTheLabel(t *testing.T) {
 			Config: labelMesh(),
 		},
 		resource.TestStep{
-			Config: labelMesh() + labelBlock("a", "a-baseline"),
+			Config: labelMesh() + `
+data "partiteai_mesh_version_label" "removed" {
+  mesh_id = partiteai_mesh.base.id
+  label   = "a-baseline"
+}
+`,
+			ExpectError: regexp.MustCompile(`(?s)has no version with the label\s+"a-baseline"`),
 		},
 	)
 }
@@ -123,6 +142,100 @@ resource "partiteai_mesh_version_label" "b" {
 }
 `,
 			ExpectError: regexp.MustCompile(`(?s)already\s+has\s+the\s+label\s+"one"`),
+		},
+	)
+}
+
+// A label on latest_version_id moves to each new version the mesh saves.
+func TestAccMeshVersionLabel_versionIDFollowsTheLatestVersion(t *testing.T) {
+	accTest(t,
+		resource.TestStep{
+			Config: labelMesh() + versionLabelBlock("a", meshLatestVersionID, "staging"),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttrPair(labelA, "mesh_id", meshBase, "id"),
+				resource.TestCheckResourceAttr(labelA, "ordinal", "1"),
+			),
+		},
+		resource.TestStep{
+			Config: labelMeshChanged() + versionLabelBlock("a", meshLatestVersionID, "staging") + labelDataSource,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(labelA, plancheck.ResourceActionUpdate),
+				},
+			},
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(labelA, "ordinal", "2"),
+				resource.TestCheckResourceAttrPair(labelA, "mesh_version_id", meshBase, "latest_version_id"),
+				resource.TestCheckResourceAttrPair("data.partiteai_mesh_version_label.found", "mesh_version_id", meshBase, "latest_version_id"),
+			),
+		},
+	)
+}
+
+// A label made with mesh_id moves when mesh_version_id is added. A label names
+// one version of a mesh, so the data source finding the new version shows that
+// the old one no longer has it.
+func TestAccMeshVersionLabel_addingVersionIDMovesTheLabel(t *testing.T) {
+	accTest(t,
+		resource.TestStep{
+			Config: labelMesh() + labelBlock("a", "prod"),
+		},
+		resource.TestStep{
+			Config: labelMeshChanged() + labelBlock("a", "prod"),
+			Check:  resource.TestCheckResourceAttr(labelA, "ordinal", "1"),
+		},
+		resource.TestStep{
+			Config: labelMeshChanged() + `
+resource "partiteai_mesh_version_label" "a" {
+  mesh_id         = partiteai_mesh.base.id
+  mesh_version_id = partiteai_mesh.base.latest_version_id
+  label           = "prod"
+}
+` + labelDataSource,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(labelA, plancheck.ResourceActionUpdate),
+				},
+			},
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(labelA, "ordinal", "2"),
+				resource.TestCheckResourceAttrPair("data.partiteai_mesh_version_label.found", "mesh_version_id", meshBase, "latest_version_id"),
+			),
+		},
+	)
+}
+
+func TestAccMeshVersionLabel_versionOfAnotherMeshFails(t *testing.T) {
+	accTest(t,
+		resource.TestStep{
+			Config: labelMesh() + `
+resource "partiteai_mesh" "other" {
+  name         = "other-mesh"
+  model_set_id = partiteai_model_set.base.id
+  inputs       = []
+  links        = []
+}
+
+resource "partiteai_mesh_version_label" "a" {
+  mesh_id         = partiteai_mesh.other.id
+  mesh_version_id = partiteai_mesh.base.latest_version_id
+  label           = "prod"
+}
+`,
+			ExpectError: regexp.MustCompile(`(?s)belongs\s+to\s+mesh`),
+		},
+	)
+}
+
+func TestAccMeshVersionLabel_meshOrVersionIsRequired(t *testing.T) {
+	accTest(t,
+		resource.TestStep{
+			Config: labelMesh() + `
+resource "partiteai_mesh_version_label" "a" {
+  label = "prod"
+}
+`,
+			ExpectError: regexp.MustCompile(`Missing Attribute Configuration`),
 		},
 	)
 }

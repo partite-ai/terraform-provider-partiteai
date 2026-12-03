@@ -1,3 +1,23 @@
+## Unreleased
+
+FEATURES:
+
+* resource/partiteai_mesh_version_label: `mesh_version_id` can now be set, and
+  the resource labels that version. Changing `mesh_version_id` moves the label
+  to the new version. To label the mesh's latest version, use
+  `partiteai_mesh.<name>.latest_version_id`. The label then moves to each new
+  version the mesh saves. With `mesh_id` alone, the resource labels the mesh's
+  latest version when it is created, as before. `mesh_id` is now optional, and
+  one of the two is required.
+
+ENHANCEMENTS:
+
+* resource/partiteai_mesh_version_label: when another version of the mesh has
+  the label, creating the resource moves the label to its version. Before, it
+  failed.
+* resource/partiteai_mesh_version_label: destroying the resource removes the
+  label only if its version still has it.
+
 ## 0.1.0 (Unreleased)
 
 BREAKING CHANGES:
