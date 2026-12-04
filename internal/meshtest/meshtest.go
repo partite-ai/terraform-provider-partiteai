@@ -39,6 +39,7 @@ type Server struct {
 	APIToken string
 
 	cmd     *exec.Cmd
+	exited  chan struct{}
 	logPath string
 }
 
@@ -91,6 +92,9 @@ func Start(t *testing.T) *Server {
 		"FILESTORE_ROOT_DIR="+filepath.Join(dir, "files"),
 		"BLOB_DIR="+filepath.Join(dir, "assets"),
 		"PARTICLE_BLOB_CACHE_DIR="+filepath.Join(dir, "blobs"),
+		// CI runners have no keychain, and tests should not write to the
+		// keychain of the machine they run on.
+		"CREDENTIAL_KEY_PROVIDER=none",
 	)
 
 	if err := cmd.Start(); err != nil {
@@ -102,14 +106,17 @@ func Start(t *testing.T) *Server {
 		BaseURL:  fmt.Sprintf("http://127.0.0.1:%d", port),
 		Endpoint: fmt.Sprintf("http://127.0.0.1:%d/graphql", port),
 		cmd:      cmd,
+		exited:   make(chan struct{}),
 		logPath:  logPath,
 	}
+	go func() {
+		_ = cmd.Wait()
+		close(s.exited)
+	}()
 
 	t.Cleanup(func() {
-		if s.cmd.Process != nil {
-			_ = s.cmd.Process.Kill()
-			_, _ = s.cmd.Process.Wait()
-		}
+		_ = s.cmd.Process.Kill()
+		<-s.exited
 		logFile.Close()
 		if t.Failed() {
 			if out, err := os.ReadFile(logPath); err == nil {
@@ -207,8 +214,10 @@ func (s *Server) waitReady(timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	body := strings.NewReader(`{"query":"{__typename}"}`)
 	for time.Now().Before(deadline) {
-		if s.cmd.ProcessState != nil && s.cmd.ProcessState.Exited() {
+		select {
+		case <-s.exited:
 			return fmt.Errorf("server exited: %s", s.cmd.ProcessState)
+		default:
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.Endpoint, body)
