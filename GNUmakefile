@@ -10,7 +10,8 @@ lint:
 	golangci-lint run
 
 generate:
-	cd tools; go generate ./...
+	terraform fmt -recursive ./examples/
+	go tool tfplugindocs generate -provider-name partiteai
 
 fmt:
 	gofmt -s -w -e .

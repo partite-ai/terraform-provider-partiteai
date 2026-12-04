@@ -17,10 +17,6 @@ updates:
       "aws":
         patterns:
           - "github.com/aws/*"
-  - package-ecosystem: "gomod"
-    directory: "/tools"
-    schedule:
-      interval: "daily"
   - package-ecosystem: "github-actions"
     directory: "/"
     groups:
