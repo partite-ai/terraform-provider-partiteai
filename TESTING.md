@@ -102,7 +102,9 @@ The harness looks for a mesh checkout, in order:
 
 For enterprise it looks at `PARTITE_TF_TEST_HARNESS` (an already-built
 harness), then `PARTITE_MESH_ENTERPRISE_DIR`, then a `mesh-enterprise`
-directory beside this repo. It needs Docker on `PATH`.
+directory beside this repo. It needs Docker on `PATH`. A built harness runs in
+`PARTITE_MESH_ENTERPRISE_DIR`, which can be the files it ships with rather than
+a checkout. CI gets both from a private image mesh-enterprise publishes.
 
 With none of those, the acceptance tests **skip** with a message saying so
 rather than fail. `PARTITE_SKIP_MESH_TESTS=1` skips them outright.

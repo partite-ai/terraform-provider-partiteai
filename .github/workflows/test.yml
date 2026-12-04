@@ -107,40 +107,39 @@ jobs:
           PARTITE_MESH_DIR: ${{ github.workspace }}/mesh
         run: go test -timeout=30m -parallel=4 ./...
 
-  # The same acceptance tests against mesh-enterprise. That checkout ships the
-  # harness that brings its backend up and tears it down again; this job needs
-  # Docker and the checkout. mesh-enterprise is private, so the checkout needs
-  # an app token. Without one, as on a pull request from a fork, the tests skip
-  # themselves rather than fail.
+  # The same acceptance tests against mesh-enterprise. Its source is private, so
+  # they run against a private image mesh-enterprise publishes for them, which
+  # holds its test harness and everything the harness needs. A run that cannot
+  # pull the image skips the tests rather than fail.
   enterprise:
     name: Enterprise Acceptance Tests
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: terraform-provider-partiteai
 
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
+      - name: Copy the test harness out of its image
+        id: harness
         continue-on-error: true
-        with:
-          app-id: ${{ vars.REPO_ACCESS_APP_ID }}
-          private-key: ${{ secrets.REPO_ACCESS_PEM }}
-          owner: ${{ github.repository_owner }}
-          repositories: mesh-enterprise
-
-      - name: Check out mesh-enterprise
-        id: enterprise
-        if: steps.app-token.outcome == 'success'
-        continue-on-error: true
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: partite-ai/mesh-enterprise
-          path: mesh-enterprise
-          token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          IMAGE: ghcr.io/partite-ai/mesh-enterprise-tf-test:main
+          HARNESS_DIR: ${{ runner.temp }}/mesh-enterprise
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker pull "$IMAGE"
+          docker logout ghcr.io
+          # The image has no command; create only needs one to name.
+          docker create --name tf-test-harness "$IMAGE" none
+          docker cp tf-test-harness:/bundle "$HARNESS_DIR"
+          docker rm tf-test-harness
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -157,6 +156,7 @@ jobs:
         working-directory: terraform-provider-partiteai
         env:
           PARTITE_TEST_BACKENDS: enterprise
-          PARTITE_MESH_ENTERPRISE_DIR: ${{ github.workspace }}/mesh-enterprise
-          PARTITE_SKIP_MESH_TESTS: ${{ steps.enterprise.outcome == 'success' && '' || '1' }}
+          PARTITE_TF_TEST_HARNESS: ${{ runner.temp }}/mesh-enterprise/tf-test-harness
+          PARTITE_MESH_ENTERPRISE_DIR: ${{ runner.temp }}/mesh-enterprise
+          PARTITE_SKIP_MESH_TESTS: ${{ steps.harness.outcome == 'success' && '' || '1' }}
         run: go test -timeout=45m -parallel=4 ./...

@@ -23,7 +23,8 @@ import (
 const EnterpriseDirEnvVar = "PARTITE_MESH_ENTERPRISE_DIR"
 
 // EnterpriseHarnessEnvVar points at an already-built harness binary and skips
-// the build step.
+// the build step. The harness then runs in EnterpriseDirEnvVar, which may be the
+// files the harness ships with rather than a checkout.
 const EnterpriseHarnessEnvVar = "PARTITE_TF_TEST_HARNESS"
 
 // harnessPackage is the command the checkout ships for this purpose.
@@ -275,7 +276,13 @@ func (h *harness) readStderr() string {
 }
 
 func enterpriseDir() (string, error) {
-	return siblingDir(EnterpriseDirEnvVar, "mesh-enterprise", filepath.Join("cmd", "tf-test-harness"))
+	// Building the harness needs the checkout it is built from. A built one
+	// needs only a directory to run in.
+	mustContain := filepath.Join("cmd", "tf-test-harness")
+	if os.Getenv(EnterpriseHarnessEnvVar) != "" {
+		mustContain = ""
+	}
+	return siblingDir(EnterpriseDirEnvVar, "mesh-enterprise", mustContain)
 }
 
 func harnessBinary() (string, error) {
