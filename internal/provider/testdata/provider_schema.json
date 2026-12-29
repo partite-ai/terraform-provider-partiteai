@@ -6882,6 +6882,52 @@
                   "DeprecationMessage": ""
                 },
                 {
+                  "Name": "tags",
+                  "Type": null,
+                  "NestedType": {
+                    "Attributes": [
+                      {
+                        "Name": "name",
+                        "Type": "string",
+                        "NestedType": null,
+                        "Description": "Tag name",
+                        "Required": true,
+                        "Optional": false,
+                        "Computed": false,
+                        "Sensitive": false,
+                        "DescriptionKind": 1,
+                        "Deprecated": false,
+                        "WriteOnly": false,
+                        "DeprecationMessage": ""
+                      },
+                      {
+                        "Name": "value",
+                        "Type": "string",
+                        "NestedType": null,
+                        "Description": "Tag value",
+                        "Required": true,
+                        "Optional": false,
+                        "Computed": false,
+                        "Sensitive": false,
+                        "DescriptionKind": 1,
+                        "Deprecated": false,
+                        "WriteOnly": false,
+                        "DeprecationMessage": ""
+                      }
+                    ],
+                    "Nesting": 2
+                  },
+                  "Description": "Limits this metric to agents that have at least one of these tags. Leave it out to score every agent. A judge metric that scores a whole request ignores them.",
+                  "Required": false,
+                  "Optional": true,
+                  "Computed": false,
+                  "Sensitive": false,
+                  "DescriptionKind": 1,
+                  "Deprecated": false,
+                  "WriteOnly": false,
+                  "DeprecationMessage": ""
+                },
+                {
                   "Name": "trial_count",
                   "Type": "number",
                   "NestedType": null,
@@ -18980,6 +19026,52 @@
                   "Computed": true,
                   "Sensitive": false,
                   "DescriptionKind": 0,
+                  "Deprecated": false,
+                  "WriteOnly": false,
+                  "DeprecationMessage": ""
+                },
+                {
+                  "Name": "tags",
+                  "Type": null,
+                  "NestedType": {
+                    "Attributes": [
+                      {
+                        "Name": "name",
+                        "Type": "string",
+                        "NestedType": null,
+                        "Description": "Tag name",
+                        "Required": false,
+                        "Optional": false,
+                        "Computed": true,
+                        "Sensitive": false,
+                        "DescriptionKind": 1,
+                        "Deprecated": false,
+                        "WriteOnly": false,
+                        "DeprecationMessage": ""
+                      },
+                      {
+                        "Name": "value",
+                        "Type": "string",
+                        "NestedType": null,
+                        "Description": "Tag value",
+                        "Required": false,
+                        "Optional": false,
+                        "Computed": true,
+                        "Sensitive": false,
+                        "DescriptionKind": 1,
+                        "Deprecated": false,
+                        "WriteOnly": false,
+                        "DeprecationMessage": ""
+                      }
+                    ],
+                    "Nesting": 2
+                  },
+                  "Description": "Tags for the resource",
+                  "Required": false,
+                  "Optional": false,
+                  "Computed": true,
+                  "Sensitive": false,
+                  "DescriptionKind": 1,
                   "Deprecated": false,
                   "WriteOnly": false,
                   "DeprecationMessage": ""

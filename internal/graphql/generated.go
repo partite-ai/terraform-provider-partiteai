@@ -6096,6 +6096,7 @@ type RubricDetailsMetricsRubricComputedMetric struct {
 	ScoreCeiling    *float64                                               `json:"scoreCeiling"`
 	LowerIsBetter   *bool                                                  `json:"lowerIsBetter"`
 	ComputedWeight  *float64                                               `json:"computedWeight"`
+	Tags            []*Tag                                                 `json:"tags"`
 }
 
 // GetTypename returns RubricDetailsMetricsRubricComputedMetric.Typename, and is useful for accessing the field via an interface.
@@ -6125,6 +6126,9 @@ func (v *RubricDetailsMetricsRubricComputedMetric) GetComputedWeight() *float64 
 	return v.ComputedWeight
 }
 
+// GetTags returns RubricDetailsMetricsRubricComputedMetric.Tags, and is useful for accessing the field via an interface.
+func (v *RubricDetailsMetricsRubricComputedMetric) GetTags() []*Tag { return v.Tags }
+
 // RubricDetailsMetricsRubricComputedMetricComputedMetric includes the requested fields of the GraphQL type ComputedMetric.
 type RubricDetailsMetricsRubricComputedMetricComputedMetric struct {
 	Key string `json:"key"`
@@ -6142,6 +6146,7 @@ type RubricDetailsMetricsRubricJudgeMetric struct {
 	Complexity   *ModelComplexity                                 `json:"complexity"`
 	InputValues  *json.RawMessage                                 `json:"inputValues"`
 	JudgeWeight  *float64                                         `json:"judgeWeight"`
+	Tags         []*Tag                                           `json:"tags"`
 }
 
 // GetTypename returns RubricDetailsMetricsRubricJudgeMetric.Typename, and is useful for accessing the field via an interface.
@@ -6168,6 +6173,9 @@ func (v *RubricDetailsMetricsRubricJudgeMetric) GetInputValues() *json.RawMessag
 
 // GetJudgeWeight returns RubricDetailsMetricsRubricJudgeMetric.JudgeWeight, and is useful for accessing the field via an interface.
 func (v *RubricDetailsMetricsRubricJudgeMetric) GetJudgeWeight() *float64 { return v.JudgeWeight }
+
+// GetTags returns RubricDetailsMetricsRubricJudgeMetric.Tags, and is useful for accessing the field via an interface.
+func (v *RubricDetailsMetricsRubricJudgeMetric) GetTags() []*Tag { return v.Tags }
 
 // RubricDetailsMetricsRubricJudgeMetricJudgeMetric includes the requested fields of the GraphQL type JudgeMetric.
 type RubricDetailsMetricsRubricJudgeMetricJudgeMetric struct {
@@ -9303,6 +9311,7 @@ fragment RubricDetails on Rubric {
 			complexity
 			inputValues
 			judgeWeight: weight
+			tags
 		}
 		... on RubricComputedMetric {
 			computedEntryID: id
@@ -9313,6 +9322,7 @@ fragment RubricDetails on Rubric {
 			scoreCeiling
 			lowerIsBetter
 			computedWeight: weight
+			tags
 		}
 	}
 }
@@ -12050,6 +12060,7 @@ fragment RubricDetails on Rubric {
 			complexity
 			inputValues
 			judgeWeight: weight
+			tags
 		}
 		... on RubricComputedMetric {
 			computedEntryID: id
@@ -12060,6 +12071,7 @@ fragment RubricDetails on Rubric {
 			scoreCeiling
 			lowerIsBetter
 			computedWeight: weight
+			tags
 		}
 	}
 }
@@ -13580,6 +13592,7 @@ fragment RubricDetails on Rubric {
 			complexity
 			inputValues
 			judgeWeight: weight
+			tags
 		}
 		... on RubricComputedMetric {
 			computedEntryID: id
@@ -13590,6 +13603,7 @@ fragment RubricDetails on Rubric {
 			scoreCeiling
 			lowerIsBetter
 			computedWeight: weight
+			tags
 		}
 	}
 }

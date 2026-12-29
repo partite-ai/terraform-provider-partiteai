@@ -42,5 +42,14 @@ Optional:
 - `lower_is_better` (Boolean) Whether a lower score is the better one. Only a computed metric takes it.
 - `score_ceiling` (Number) Highest score a computed metric can report. Only a computed metric takes it.
 - `score_floor` (Number) Lowest score a computed metric can report. Only a computed metric takes it.
+- `tags` (Attributes List) Limits this metric to agents that have at least one of these tags. Leave it out to score every agent. A judge metric that scores a whole request ignores them. (see [below for nested schema](#nestedatt--metrics--tags))
 - `trial_count` (Number) How many times a judge metric is scored, to even out disagreement. Only a judge metric takes it; a computed metric reads back 1.
 - `weight` (Number) How much this metric counts towards the rubric's score.
+
+<a id="nestedatt--metrics--tags"></a>
+### Nested Schema for `metrics.tags`
+
+Required:
+
+- `name` (String) Tag name
+- `value` (String) Tag value

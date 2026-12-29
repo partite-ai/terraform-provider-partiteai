@@ -39,5 +39,14 @@ Read-Only:
 - `lower_is_better` (Boolean)
 - `score_ceiling` (Number)
 - `score_floor` (Number)
+- `tags` (Attributes List) Tags for the resource (see [below for nested schema](#nestedatt--metrics--tags))
 - `trial_count` (Number)
 - `weight` (Number)
+
+<a id="nestedatt--metrics--tags"></a>
+### Nested Schema for `metrics.tags`
+
+Read-Only:
+
+- `name` (String) Tag name
+- `value` (String) Tag value

@@ -626,18 +626,24 @@ type UpdateJudgeMetric struct {
 	InputFields []NewJudgeInputField `json:"inputFields"`
 }
 
-// UpdateRubricMetric keeps omitempty, unlike the inputs above: the API rejects
-// the scoring fields outright on a metric a model judges, so a field that does
-// not apply has to be left out rather than sent as null.
+// UpdateRubricMetric changes one metric of a rubric. The API keeps the current
+// value of a field that is missing, and null clears it.
+//
+// Tags and Weight apply to both kinds of metric, judge and computed. The API
+// rejects any other field on a metric of the wrong kind, even if it is null, so
+// a field that does not apply must be left unset.
+//
+// Complexity is never sent as null, because the API rejects that.
 type UpdateRubricMetric struct {
-	ID            string           `json:"ID"`
-	TrialCount    *int             `json:"trialCount,omitempty"`
-	Complexity    *ModelComplexity `json:"complexity,omitempty"`
-	InputValues   *json.RawMessage `json:"inputValues,omitempty"`
-	ScoreFloor    *float64         `json:"scoreFloor,omitempty"`
-	ScoreCeiling  *float64         `json:"scoreCeiling,omitempty"`
-	LowerIsBetter *bool            `json:"lowerIsBetter,omitempty"`
-	Weight        *float64         `json:"weight,omitempty"`
+	ID            string                    `json:"ID"`
+	Tags          []*Tag                    `json:"tags"`
+	TrialCount    *int                      `json:"trialCount,omitempty"`
+	Complexity    *ModelComplexity          `json:"complexity,omitempty"`
+	InputValues   Optional[json.RawMessage] `json:"inputValues,omitzero"`
+	ScoreFloor    Optional[float64]         `json:"scoreFloor,omitzero"`
+	ScoreCeiling  Optional[float64]         `json:"scoreCeiling,omitzero"`
+	LowerIsBetter Optional[bool]            `json:"lowerIsBetter,omitzero"`
+	Weight        Optional[float64]         `json:"weight,omitzero"`
 }
 
 type UpdateRubric struct {

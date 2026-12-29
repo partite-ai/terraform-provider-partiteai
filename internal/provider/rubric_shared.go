@@ -44,6 +44,7 @@ type rubricMetricInfo struct {
 	ScoreCeiling      types.Float64        `tfsdk:"score_ceiling"`
 	LowerIsBetter     types.Bool           `tfsdk:"lower_is_better"`
 	Weight            types.Float64        `tfsdk:"weight"`
+	Tags              []*pgql.Tag          `tfsdk:"tags"`
 }
 
 // computedTrialCount is the trial count a computed metric reads back with.
@@ -73,6 +74,7 @@ func rubricMetricAttrTypes() map[string]attr.Type {
 		"score_ceiling":       types.Float64Type,
 		"lower_is_better":     types.BoolType,
 		"weight":              types.Float64Type,
+		"tags":                types.ListType{ElemType: tagObjectType.Type()},
 	}
 }
 
@@ -122,6 +124,7 @@ func rubricMetricFromGraphQL(metric pgql.RubricDetailsMetricsRubricMetric) (rubr
 			ScoreCeiling:      types.Float64Null(),
 			LowerIsBetter:     types.BoolNull(),
 			Weight:            types.Float64PointerValue(src.JudgeWeight),
+			Tags:              rubricMetricTags(src.Tags),
 		}, src.JudgeEntryID, diags
 
 	case *pgql.RubricDetailsMetricsRubricComputedMetric:
@@ -135,6 +138,7 @@ func rubricMetricFromGraphQL(metric pgql.RubricDetailsMetricsRubricMetric) (rubr
 			ScoreCeiling:      types.Float64PointerValue(src.ScoreCeiling),
 			LowerIsBetter:     types.BoolPointerValue(src.LowerIsBetter),
 			Weight:            types.Float64PointerValue(src.ComputedWeight),
+			Tags:              rubricMetricTags(src.Tags),
 		}, src.ComputedEntryID, diags
 
 	default:
@@ -156,6 +160,15 @@ func rubricEntryIDs(src *pgql.RubricDetails, diags *diag.Diagnostics) map[string
 		out[entry.key()] = id
 	}
 	return out
+}
+
+// rubricMetricTags reads no tags as nil, which is null in the state, because the
+// configuration of a metric without tags leaves the attribute out.
+func rubricMetricTags(tags []*pgql.Tag) []*pgql.Tag {
+	if len(tags) == 0 {
+		return nil
+	}
+	return tags
 }
 
 func complexityValue(c *pgql.ModelComplexity) types.String {
@@ -209,7 +222,7 @@ func (inputValuesNotEmpty) ValidateString(ctx context.Context, req validator.Str
 // The API refuses a field that does not apply to the kind of metric, even as
 // null, so only the fields of the entry's kind are sent.
 func newRubricMetric(entry rubricMetricInfo) pgql.NewRubricMetric {
-	in := pgql.NewRubricMetric{Weight: entry.Weight.ValueFloat64Pointer()}
+	in := pgql.NewRubricMetric{Tags: entry.Tags, Weight: entry.Weight.ValueFloat64Pointer()}
 	if entry.isJudge() {
 		in.JudgeMetricID = entry.JudgeMetricId.ValueStringPointer()
 		in.TrialCount = trialCountPointer(entry.TrialCount)
@@ -227,16 +240,16 @@ func newRubricMetric(entry rubricMetricInfo) pgql.NewRubricMetric {
 // updateRubricMetric is one configured metric as the update mutation takes it,
 // against the entry id the API gave it, with only the fields of its kind.
 func updateRubricMetric(id string, entry rubricMetricInfo) pgql.UpdateRubricMetric {
-	in := pgql.UpdateRubricMetric{ID: id, Weight: entry.Weight.ValueFloat64Pointer()}
+	in := pgql.UpdateRubricMetric{ID: id, Tags: entry.Tags, Weight: pgql.OptNil(entry.Weight.ValueFloat64Pointer())}
 	if entry.isJudge() {
 		in.TrialCount = trialCountPointer(entry.TrialCount)
 		in.Complexity = complexityPointer(entry.Complexity)
-		in.InputValues = rawJSONPointer(entry.InputValues)
+		in.InputValues = pgql.OptNil(rawJSONPointer(entry.InputValues))
 		return in
 	}
-	in.ScoreFloor = entry.ScoreFloor.ValueFloat64Pointer()
-	in.ScoreCeiling = entry.ScoreCeiling.ValueFloat64Pointer()
-	in.LowerIsBetter = entry.LowerIsBetter.ValueBoolPointer()
+	in.ScoreFloor = pgql.OptNil(entry.ScoreFloor.ValueFloat64Pointer())
+	in.ScoreCeiling = pgql.OptNil(entry.ScoreCeiling.ValueFloat64Pointer())
+	in.LowerIsBetter = pgql.OptNil(entry.LowerIsBetter.ValueBoolPointer())
 	return in
 }
 
