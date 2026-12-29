@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"fmt"
 	"regexp"
 	"testing"
 
@@ -358,6 +359,15 @@ resource "partiteai_rubric" "test" {
 			ExpectError: regexp.MustCompile(`(?s)Empty input values`),
 		},
 		resource.TestStep{
+			Config: `
+resource "partiteai_rubric" "test" {
+  name    = "acc-rubric-empty-tags"
+  metrics = [{ computed_metric_key = "latency", tags = [] }]
+}
+`,
+			ExpectError: regexp.MustCompile(`(?s)list must contain at least 1`),
+		},
+		resource.TestStep{
 			Config: judgeMetricHCL + `
 resource "partiteai_rubric" "test" {
   name    = "acc-rubric-judge-bounds"
@@ -367,6 +377,79 @@ resource "partiteai_rubric" "test" {
 			ExpectError: regexp.MustCompile(`(?s)Invalid Attribute Combination`),
 		},
 		resource.TestStep{Config: judgeMetricHCL},
+	)
+}
+
+// The judge metric leaves trial_count out: a default beside tags in the same set
+// element is what can make a plan drop the configured tags.
+func TestAccRubric_tags(t *testing.T) {
+	config := func(judgeTags, computedTags string) string {
+		return judgeMetricHCL + fmt.Sprintf(`
+resource "partiteai_rubric" "test" {
+  name = "acc-rubric-tags"
+  metrics = [
+    {
+      judge_metric_id = partiteai_judge_metric.test.id
+      input_values    = jsonencode({ required_source = "the handbook" })
+      %s
+    },
+    {
+      computed_metric_key = "latency"
+      %s
+    },
+  ]
+}
+
+data "partiteai_rubric" "test" {
+  id = partiteai_rubric.test.id
+}
+`, judgeTags, computedTags)
+	}
+	const twoTags = `tags = [{ name = "role", value = "reviewer" }, { name = "role", value = "planner" }]`
+	const oneTag = `tags = [{ name = "team", value = "support" }]`
+
+	check := func(judge, computed map[string]string) resource.TestCheckFunc {
+		judge["trial_count"] = "1"
+		judge["computed_metric_key"] = ""
+		computed["computed_metric_key"] = "latency"
+		var checks []resource.TestCheckFunc
+		for _, name := range []string{"partiteai_rubric.test", "data.partiteai_rubric.test"} {
+			checks = append(checks,
+				resource.TestCheckTypeSetElemNestedAttrs(name, "metrics.*", judge),
+				resource.TestCheckTypeSetElemNestedAttrs(name, "metrics.*", computed),
+			)
+		}
+		return resource.ComposeAggregateTestCheckFunc(checks...)
+	}
+
+	accTestEnterprise(t,
+		resource.TestStep{
+			Config: config(twoTags, oneTag),
+			Check: check(
+				map[string]string{"tags.#": "2", "tags.0.value": "reviewer", "tags.1.value": "planner"},
+				map[string]string{"tags.#": "1", "tags.0.name": "team", "tags.0.value": "support"},
+			),
+		},
+		resource.TestStep{
+			Config:            config(twoTags, oneTag),
+			ResourceName:      "partiteai_rubric.test",
+			ImportState:       true,
+			ImportStateVerify: true,
+		},
+		resource.TestStep{
+			Config: config(oneTag, ""),
+			Check: check(
+				map[string]string{"tags.#": "1", "tags.0.value": "support"},
+				map[string]string{"tags.#": ""},
+			),
+		},
+		resource.TestStep{
+			Config: config("", twoTags),
+			Check: check(
+				map[string]string{"tags.#": ""},
+				map[string]string{"tags.#": "2", "tags.0.value": "reviewer"},
+			),
+		},
 	)
 }
 

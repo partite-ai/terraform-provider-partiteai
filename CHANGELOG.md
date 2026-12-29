@@ -12,6 +12,9 @@ FEATURES:
 
 ENHANCEMENTS:
 
+* resource/partiteai_rubric, data-source/partiteai_rubric: each metric now has
+  `tags`. A metric with tags scores only the agents that have at least one of
+  them.
 * resource/partiteai_mesh_version_label: when another version of the mesh has
   the label, creating the resource moves the label to its version. Before, it
   failed.

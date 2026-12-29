@@ -1289,6 +1289,7 @@ fragment RubricDetails on Rubric {
       complexity
       inputValues
       judgeWeight: weight
+      tags
     }
     ... on RubricComputedMetric {
       computedEntryID: id
@@ -1299,6 +1300,7 @@ fragment RubricDetails on Rubric {
       scoreCeiling
       lowerIsBetter
       computedWeight: weight
+      tags
     }
   }
 }

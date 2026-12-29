@@ -54,6 +54,7 @@ func (d *RubricDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 						"score_ceiling":   schema.Float64Attribute{Computed: true},
 						"lower_is_better": schema.BoolAttribute{Computed: true},
 						"weight":          schema.Float64Attribute{Computed: true},
+						"tags":            commonDataSourceSchemas.tagsField,
 					},
 				},
 			},

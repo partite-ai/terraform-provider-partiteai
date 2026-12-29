@@ -626,11 +626,17 @@ type UpdateJudgeMetric struct {
 	InputFields []NewJudgeInputField `json:"inputFields"`
 }
 
-// UpdateRubricMetric keeps omitempty, unlike the inputs above: the API rejects
-// the scoring fields outright on a metric a model judges, so a field that does
-// not apply has to be left out rather than sent as null.
+// UpdateRubricMetric changes one metric of a rubric.
+//
+// Most fields apply to only one kind of metric, judge or computed. The API
+// rejects a field that does not apply, even if it is null, so these fields use
+// omitempty.
+//
+// Tags applies to both kinds and does not use omitempty. If tags is missing,
+// the API keeps the current tags. To remove them, the provider sends null.
 type UpdateRubricMetric struct {
 	ID            string           `json:"ID"`
+	Tags          []*Tag           `json:"tags"`
 	TrialCount    *int             `json:"trialCount,omitempty"`
 	Complexity    *ModelComplexity `json:"complexity,omitempty"`
 	InputValues   *json.RawMessage `json:"inputValues,omitempty"`

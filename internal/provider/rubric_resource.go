@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/float64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -111,6 +112,18 @@ var rubricMetricResourceObject = schema.NestedAttributeObject{
 		"weight": schema.Float64Attribute{
 			MarkdownDescription: "How much this metric counts towards the rubric's score.",
 			Optional:            true,
+		},
+		// The framework finds a set element in the configuration by its whole
+		// value. With a second default beside trial_count's, that lookup can
+		// fail and a default can replace a configured value, so tags has none.
+		"tags": schema.ListNestedAttribute{
+			MarkdownDescription: "Limits this metric to agents that have at least one of these tags. " +
+				"Leave it out to score every agent. A judge metric that scores a whole request ignores them.",
+			Optional:     true,
+			NestedObject: tagObjectType,
+			Validators: []validator.List{
+				listvalidator.SizeAtLeast(1),
+			},
 		},
 	},
 }
