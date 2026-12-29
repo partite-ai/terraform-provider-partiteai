@@ -626,24 +626,24 @@ type UpdateJudgeMetric struct {
 	InputFields []NewJudgeInputField `json:"inputFields"`
 }
 
-// UpdateRubricMetric changes one metric of a rubric.
+// UpdateRubricMetric changes one metric of a rubric. The API keeps the current
+// value of a field that is missing, and null clears it.
 //
-// Most fields apply to only one kind of metric, judge or computed. The API
-// rejects a field that does not apply, even if it is null, so these fields use
-// omitempty.
+// Tags and Weight apply to both kinds of metric, judge and computed. The API
+// rejects any other field on a metric of the wrong kind, even if it is null, so
+// a field that does not apply must be left unset.
 //
-// Tags applies to both kinds and does not use omitempty. If tags is missing,
-// the API keeps the current tags. To remove them, the provider sends null.
+// Complexity is never sent as null, because the API rejects that.
 type UpdateRubricMetric struct {
-	ID            string           `json:"ID"`
-	Tags          []*Tag           `json:"tags"`
-	TrialCount    *int             `json:"trialCount,omitempty"`
-	Complexity    *ModelComplexity `json:"complexity,omitempty"`
-	InputValues   *json.RawMessage `json:"inputValues,omitempty"`
-	ScoreFloor    *float64         `json:"scoreFloor,omitempty"`
-	ScoreCeiling  *float64         `json:"scoreCeiling,omitempty"`
-	LowerIsBetter *bool            `json:"lowerIsBetter,omitempty"`
-	Weight        *float64         `json:"weight,omitempty"`
+	ID            string                    `json:"ID"`
+	Tags          []*Tag                    `json:"tags"`
+	TrialCount    *int                      `json:"trialCount,omitempty"`
+	Complexity    *ModelComplexity          `json:"complexity,omitempty"`
+	InputValues   Optional[json.RawMessage] `json:"inputValues,omitzero"`
+	ScoreFloor    Optional[float64]         `json:"scoreFloor,omitzero"`
+	ScoreCeiling  Optional[float64]         `json:"scoreCeiling,omitzero"`
+	LowerIsBetter Optional[bool]            `json:"lowerIsBetter,omitzero"`
+	Weight        Optional[float64]         `json:"weight,omitzero"`
 }
 
 type UpdateRubric struct {

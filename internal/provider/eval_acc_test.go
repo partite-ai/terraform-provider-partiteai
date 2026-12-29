@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -450,6 +451,45 @@ data "partiteai_rubric" "test" {
 				map[string]string{"tags.#": "2", "tags.0.value": "reviewer"},
 			),
 		},
+	)
+}
+
+// A setting removed from the configuration is removed from the metric. The API
+// needs an explicit null for that, and refuses one for the other kind's settings.
+func TestAccRubric_removesSettings(t *testing.T) {
+	config := func(judgeSettings, computedSettings string) string {
+		optionalInput := strings.Replace(judgeMetricHCL, "required    = true", "required    = false", 1)
+		return optionalInput + fmt.Sprintf(`
+resource "partiteai_rubric" "test" {
+  name = "acc-rubric-removes-settings"
+  metrics = [
+    {
+      judge_metric_id = partiteai_judge_metric.test.id
+      %s
+    },
+    {
+      computed_metric_key = "latency"
+      %s
+    },
+  ]
+}
+`, judgeSettings, computedSettings)
+	}
+	const judgeSettings = `
+      weight       = 2
+      input_values = jsonencode({ required_source = "the handbook" })`
+	const scoreRange = `
+      score_floor     = 0
+      score_ceiling   = 5000
+      lower_is_better = true`
+
+	accTestEnterprise(t,
+		resource.TestStep{Config: config(judgeSettings, "weight = 1"+scoreRange)},
+		resource.TestStep{
+			Config:      config(judgeSettings, scoreRange),
+			ExpectError: regexp.MustCompile(`(?s)score\s+ranges\s+require\s+a\s+weight`),
+		},
+		resource.TestStep{Config: config("", "")},
 	)
 }
 

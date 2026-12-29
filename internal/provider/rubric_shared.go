@@ -240,16 +240,16 @@ func newRubricMetric(entry rubricMetricInfo) pgql.NewRubricMetric {
 // updateRubricMetric is one configured metric as the update mutation takes it,
 // against the entry id the API gave it, with only the fields of its kind.
 func updateRubricMetric(id string, entry rubricMetricInfo) pgql.UpdateRubricMetric {
-	in := pgql.UpdateRubricMetric{ID: id, Tags: entry.Tags, Weight: entry.Weight.ValueFloat64Pointer()}
+	in := pgql.UpdateRubricMetric{ID: id, Tags: entry.Tags, Weight: pgql.OptNil(entry.Weight.ValueFloat64Pointer())}
 	if entry.isJudge() {
 		in.TrialCount = trialCountPointer(entry.TrialCount)
 		in.Complexity = complexityPointer(entry.Complexity)
-		in.InputValues = rawJSONPointer(entry.InputValues)
+		in.InputValues = pgql.OptNil(rawJSONPointer(entry.InputValues))
 		return in
 	}
-	in.ScoreFloor = entry.ScoreFloor.ValueFloat64Pointer()
-	in.ScoreCeiling = entry.ScoreCeiling.ValueFloat64Pointer()
-	in.LowerIsBetter = entry.LowerIsBetter.ValueBoolPointer()
+	in.ScoreFloor = pgql.OptNil(entry.ScoreFloor.ValueFloat64Pointer())
+	in.ScoreCeiling = pgql.OptNil(entry.ScoreCeiling.ValueFloat64Pointer())
+	in.LowerIsBetter = pgql.OptNil(entry.LowerIsBetter.ValueBoolPointer())
 	return in
 }
 
